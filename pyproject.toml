@@ -9,6 +9,10 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.5.4",
+    "pandas>=3.1.1",
+    "pytorch-tabnet>=4.1.0",
+    "rtdl-revisiting-models>=0.0.2",
+    "scikit-learn>=1.9.1",
     "torch>=2.15.0",
 ]
 
@@ -25,3 +29,8 @@ url = "https://download.pytorch.org/whl/cu132"
 
 [tool.uv.build-backend]
 module-name = "tabular_benchmark"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

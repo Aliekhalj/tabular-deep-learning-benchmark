@@ -1,0 +1,22 @@
+[benchmark]
+name = "tabular-deep-learning-benchmark"
+master_seed = 42
+
+[split]
+test_size = 0.30
+classification_stratified = true
+
+[tuning]
+n_iter = 50
+validation_fraction = 0.1285714286
+validation_split_seed = 501
+search_seed = 502
+
+[training]
+max_epochs = 300
+early_stopping = true
+
+[data]
+max_samples = 10000
+cache_dir = "data/openml_cache"
+drop_rows_with_missing_values = true

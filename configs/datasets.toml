@@ -1,0 +1,137 @@
+[datasets.bank_marketing]
+openml_id = 44126
+task = "classification"
+expected_rows = 10578
+expected_features = 7
+
+[datasets.california]
+openml_id = 44025
+task = "regression"
+expected_rows = 20640
+expected_features = 8
+
+[datasets.magic_telescope]
+openml_id = 44125
+task = "classification"
+expected_rows = 13376
+expected_features = 10
+
+[datasets.electricity]
+openml_id = 44120
+task = "classification"
+expected_rows = 38474
+expected_features = 7
+
+[datasets.house_16H]
+openml_id = 44123
+task = "classification"
+expected_rows = 13488
+expected_features = 16
+
+[datasets.credit]
+openml_id = 44089
+task = "classification"
+expected_rows = 16714
+expected_features = 10
+
+[datasets.phoneme]
+openml_id = 44127
+task = "classification"
+expected_rows = 3172
+expected_features = 5
+
+[datasets.wine]
+openml_id = 44091
+task = "classification"
+expected_rows = 2554
+expected_features = 11
+
+[datasets.cpu_act]
+openml_id = 44132
+task = "regression"
+expected_rows = 8192
+expected_features = 21
+
+[datasets.elevators]
+openml_id = 44134
+task = "regression"
+expected_rows = 16599
+expected_features = 16
+
+[datasets.wine_quality]
+openml_id = 44136
+task = "regression"
+expected_rows = 6497
+expected_features = 11
+
+[datasets.diamonds]
+openml_id = 44140
+task = "regression"
+expected_rows = 53940
+expected_features = 6
+
+[datasets.isolet]
+openml_id = 44135
+task = "regression"
+expected_rows = 7797
+expected_features = 613
+
+[datasets.pol]
+openml_id = 44122
+task = "classification"
+expected_rows = 10082
+expected_features = 26
+
+[datasets."kdd_ipums_la_97-small"]
+openml_id = 44124
+task = "classification"
+expected_rows = 5188
+expected_features = 20
+
+[datasets.eye_movements]
+openml_id = 44130
+task = "classification"
+expected_rows = 7608
+expected_features = 20
+
+[datasets.jannis]
+openml_id = 44131
+task = "classification"
+expected_rows = 57580
+expected_features = 54
+
+[datasets.Ailerons]
+openml_id = 44137
+task = "regression"
+expected_rows = 13750
+expected_features = 33
+
+[datasets.house_sales]
+openml_id = 44144
+task = "regression"
+expected_rows = 21613
+expected_features = 15
+
+[datasets.MiamiHousing2016]
+openml_id = 44147
+task = "regression"
+expected_rows = 13932
+expected_features = 13
+
+[datasets.superconduct]
+openml_id = 44148
+task = "regression"
+expected_rows = 21263
+expected_features = 79
+
+[datasets.fifa]
+openml_id = 44026
+task = "regression"
+expected_rows = 18063
+expected_features = 5
+
+[datasets.Brazilian_houses]
+openml_id = 44141
+task = "regression"
+expected_rows = 10692
+expected_features = 8
