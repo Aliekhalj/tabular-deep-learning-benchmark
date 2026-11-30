@@ -164,3 +164,50 @@ def test_failed_experiment_persists_total_duration(
         rows = list(csv.DictReader(file))
 
     assert rows == []
+
+
+def test_successful_retry_removes_stale_failure_record(
+    benchmark_setup,
+    monkeypatch,
+):
+    results_dir, _ = benchmark_setup
+
+    failure_path = (
+        results_dir
+        / "failures"
+        / "toy"
+        / "RandomForest.json"
+    )
+    failure_path.parent.mkdir(parents=True)
+    failure_path.write_text(
+        json.dumps({"status": "failed", "error": "Previous failure"}),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(
+        benchmark,
+        "run_single_experiment",
+        Mock(return_value=FakeExperimentResult()),
+    )
+
+    benchmark.run_benchmark(
+        dataset_names=["toy"],
+        model_names=["RandomForest"],
+        results_dir=results_dir,
+        device="cpu",
+    )
+
+    result_path = (
+        results_dir
+        / "experiments"
+        / "toy"
+        / "RandomForest.json"
+    )
+
+    assert result_path.exists()
+    assert not failure_path.exists()
+
+    with result_path.open(encoding="utf-8") as file:
+        record = json.load(file)
+
+    assert record["status"] == "completed"

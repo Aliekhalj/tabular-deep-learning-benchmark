@@ -283,6 +283,15 @@ def run_benchmark(
                 }
 
                 atomic_write_json(output_path, record)
+
+                failure_path = (
+                    results_dir
+                    / "failures"
+                    / dataset_name
+                    / f"{model_name}.json"
+                )
+                failure_path.unlink(missing_ok=True)
+
                 update_summary(results_dir)
 
                 logging.info(

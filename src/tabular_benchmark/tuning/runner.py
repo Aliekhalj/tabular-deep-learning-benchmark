@@ -38,8 +38,6 @@ def _set_seed(seed: int) -> None:
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
-search_start = perf_counter()
-
 def _prepare_data(
     X_train,
     y_train,
@@ -351,6 +349,9 @@ def run_random_search(
 
     Test data is deliberately not accepted.
     """
+
+    search_start = perf_counter()
+
     if model_name not in {"ft_transformer", "tabnet", "MLP"}:
         raise ValueError(
             "model_name must be 'ft_transformer', 'tabnet', or 'MLP'."
