@@ -24,6 +24,7 @@ categorical_cardinalities = "infer_from_training_data"
 
 [training]
 optimizer = "Adam"
+learning_rate = 0.02
 batch_size = 256
 virtual_batch_size = 64
 patience = 20

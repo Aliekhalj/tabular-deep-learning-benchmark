@@ -218,8 +218,16 @@ class TabNetModel:
                 "optimizer_params",
                 "learning_rate",
                 "weight_decay",
+                "seed",
             }
         }
+
+        fit_params.setdefault(
+            "eval_metric",
+            ["logloss"] if self.task == "classification" else ["mse"],
+        )
+
+        fit_params.setdefault("drop_last", False)
 
         self.n_features = X_train.shape[1]
         self.estimator = self._build_estimator()
@@ -239,7 +247,15 @@ class TabNetModel:
             raise RuntimeError("The model must be fitted before prediction")
 
         X = self._validate_X(X, name="X")
-        return self.estimator.predict(X)
+
+        predictions = self.estimator.predict(X)
+
+        predictions = np.asarray(predictions)
+
+        if self.task == "regression":
+            predictions = predictions.reshape(-1)
+
+        return predictions
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         if self.task != "classification":

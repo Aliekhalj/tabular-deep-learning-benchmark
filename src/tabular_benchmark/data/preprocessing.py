@@ -3,6 +3,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from sklearn.preprocessing import QuantileTransformer
 
 
 @dataclass
@@ -32,8 +33,7 @@ class TabularPreprocessor:
     categorical_features: tuple[str, ...] = ()
 
     numerical_medians: dict[str, float] = field(default_factory=dict)
-    numerical_means: dict[str, float] = field(default_factory=dict)
-    numerical_stds: dict[str, float] = field(default_factory=dict)
+    numerical_transformer: QuantileTransformer | None = None
 
     category_mappings: dict[str, dict[Any, int]] = field(default_factory=dict)
 
@@ -58,7 +58,6 @@ class TabularPreprocessor:
 
         self.fitted = False
 
-        # Validate source-declared feature types.
         numerical_features = tuple(numerical_features)
         categorical_features = tuple(categorical_features)
 
@@ -77,26 +76,21 @@ class TabularPreprocessor:
             )
 
         # Preserve the DataFrame's original feature order.
-        self.numerical_features = tuple(
+        ordered_numerical = tuple(
             column for column in X.columns
             if column in numerical_features
         )
 
-        self.categorical_features = tuple(
+        ordered_categorical = tuple(
             column for column in X.columns
             if column in categorical_features
         )
 
-        self.numerical_medians.clear()
-        self.numerical_means.clear()
-        self.numerical_stds.clear()
-        self.category_mappings.clear()
+        # Fit numerical imputation values using training data only.
+        numerical_medians = {}
+        numerical_columns = []
 
-
-        self.feature_names = tuple(X.columns)
-
-        # Fit numerical statistics.
-        for column in self.numerical_features:
+        for column in ordered_numerical:
             values = pd.to_numeric(X[column], errors="coerce")
             values = values.replace([np.inf, -np.inf], np.nan)
 
@@ -109,22 +103,43 @@ class TabularPreprocessor:
 
             filled = values.fillna(median).to_numpy(dtype=np.float64)
 
-            mean = float(filled.mean())
-            std = float(filled.std())
+            numerical_medians[column] = float(median)
+            numerical_columns.append(filled)
 
-            self.numerical_medians[column] = float(median)
-            self.numerical_means[column] = mean
-            self.numerical_stds[column] = std if std > 0 else 1.0
+        # Fit a Gaussian quantile transformation on imputed training data.
+        numerical_transformer = None
 
-        # Fit categorical vocabularies.
-        for column in self.categorical_features:
+        if numerical_columns:
+            X_numerical = np.column_stack(numerical_columns)
+
+            numerical_transformer = QuantileTransformer(
+                n_quantiles=min(1000, len(X)),
+                output_distribution="normal",
+                subsample=10000,
+                random_state=42,
+            )
+
+            numerical_transformer.fit(X_numerical)
+
+        # Fit categorical vocabularies using training data only.
+        category_mappings = {}
+
+        for column in ordered_categorical:
             values = X[column].dropna().unique().tolist()
 
             # Index 0 is reserved for missing/unseen values.
-            self.category_mappings[column] = {
+            category_mappings[column] = {
                 value: index
                 for index, value in enumerate(values, start=1)
             }
+
+        # Update fitted state only after all fitting operations succeed.
+        self.numerical_features = ordered_numerical
+        self.categorical_features = ordered_categorical
+        self.numerical_medians = numerical_medians
+        self.numerical_transformer = numerical_transformer
+        self.category_mappings = category_mappings
+        self.feature_names = tuple(X.columns)
 
         self.fitted = True
         return self
@@ -148,6 +163,11 @@ class TabularPreprocessor:
         if not self.numerical_features:
             return np.empty((len(X), 0), dtype=np.float32)
 
+        if self.numerical_transformer is None:
+            raise RuntimeError(
+                "Numerical transformer is missing despite numerical features."
+            )
+
         columns = []
 
         for column in self.numerical_features:
@@ -155,19 +175,18 @@ class TabularPreprocessor:
             values = values.replace([np.inf, -np.inf], np.nan)
             values = values.fillna(self.numerical_medians[column])
 
-            mean = self.numerical_means[column]
-            std = self.numerical_stds[column]
+            columns.append(values.to_numpy(dtype=np.float64))
 
-            normalized = (values.to_numpy(dtype=np.float64) - mean) / std
+        X_numerical = np.column_stack(columns)
 
-            if not np.isfinite(normalized).all():
-                raise ValueError(
-                    f"Non-finite values encountered in '{column}'."
-                )
+        transformed = self.numerical_transformer.transform(X_numerical)
 
-            columns.append(normalized)
+        if not np.isfinite(transformed).all():
+            raise ValueError(
+                "Non-finite values encountered after quantile transformation."
+            )
 
-        result = np.column_stack(columns).astype(np.float32)
+        result = transformed.astype(np.float32)
 
         if not np.isfinite(result).all():
             raise ValueError(
@@ -241,7 +260,6 @@ class TabularPreprocessor:
         }
 
         columns = []
-
         cat_idxs = []
         cat_dims = []
 

@@ -60,7 +60,8 @@ def test_regression_fit_and_predict():
 
     predictions = model.predict(X[90:])
 
-    assert predictions.shape == (30, 1)
+    assert predictions.shape == (30,)
+    assert np.isfinite(predictions).all()
 
 
 def test_categorical_features():

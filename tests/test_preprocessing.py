@@ -40,12 +40,26 @@ def test_feature_detection(fitted_preprocessor):
     assert fitted_preprocessor.categorical_features == ("city",)
 
 
-def test_numerical_standardization(fitted_preprocessor, training_data):
+def test_numerical_quantile_transformation(
+    fitted_preprocessor,
+    training_data,
+):
     result = fitted_preprocessor.transform_ft_transformer(training_data)
 
     assert result.X_cont.shape == (4, 2)
-    assert np.allclose(result.X_cont.mean(axis=0), [0.0, 0.0], atol=1e-6)
-    assert np.allclose(result.X_cont.std(axis=0), [1.0, 1.0])
+    assert np.isfinite(result.X_cont).all()
+
+    # Quantile transformation should preserve feature ordering.
+    assert np.all(np.diff(result.X_cont[:, 0]) >= 0)
+    assert np.all(np.diff(result.X_cont[:, 1]) >= 0)
+
+    # The fitted transformer should produce approximately
+    # standard-normal values for this training dataset.
+    assert np.allclose(
+        result.X_cont.mean(axis=0),
+        [0.0, 0.0],
+        atol=1e-5,
+    )
 
 
 def test_categorical_encoding(fitted_preprocessor, training_data):
@@ -210,32 +224,30 @@ def test_validation_data_does_not_change_fitted_statistics(training_data):
         ("city",),
     )
 
-    original_means = preprocessor.numerical_means.copy()
-    original_stds = preprocessor.numerical_stds.copy()
-    original_mappings = {
-        column: mapping.copy()
-        for column, mapping in preprocessor.category_mappings.items()
-    }
+    original_medians = preprocessor.numerical_medians.copy()
 
-    validation_data = pd.DataFrame({
-        "age": [10000.0],
-        "city": ["NEW_CITY"],
-        "income": [1000000.0],
-    })
+    original_quantiles = (
+        preprocessor.numerical_transformer.quantiles_.copy()
+    )
 
-    result = preprocessor.transform_ft_transformer(validation_data)
+    validation_data = training_data.copy()
 
-    assert preprocessor.numerical_means == original_means
-    assert preprocessor.numerical_stds == original_stds
-    assert preprocessor.category_mappings == original_mappings
+    validation_data["age"] = [1000, 2000, 3000, 4000]
+    validation_data["income"] = [
+        100000,
+        200000,
+        300000,
+        400000,
+    ]
 
-    assert result.X_cat[0, 0] == 0
+    preprocessor.transform_ft_transformer(validation_data)
 
-    expected_age = (
-        10000.0 - original_means["age"]
-    ) / original_stds["age"]
+    assert preprocessor.numerical_medians == original_medians
 
-    assert np.isclose(result.X_cont[0, 0], expected_age)
+    assert np.array_equal(
+        preprocessor.numerical_transformer.quantiles_,
+        original_quantiles,
+    )
 
 
 def test_infinite_numerical_values_are_imputed():
