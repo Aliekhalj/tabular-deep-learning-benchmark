@@ -198,3 +198,28 @@ The MLP uses AdamW and task-appropriate loss functions:
 - Tree-based baseline models (Random Forest, GBT, XGBoost): 50 randomly sampled configurations per dataset and model, using the original benchmark search spaces.
 - PyTorch MLP: 50 configurations per dataset, consisting of the default configuration as trial 1 and 49 randomly sampled configurations.
 - New models (FT-Transformer, TabNet): 50 configurations per dataset and model, consisting of the default configuration as trial 1 and 49 randomly sampled configurations.
+
+## Final Benchmark Execution Status
+
+The Phase 2 benchmark execution covered 23 configured datasets and six models, resulting in 138 planned dataset/model combinations.
+
+A total of 136 experiments produced completed result JSON files. The remaining two combinations did not produce completed results:
+
+- **ISOLET / FT-Transformer:** The experiment terminated during hyperparameter tuning with a CUDA out-of-memory error. The failure record reports an attempted allocation of approximately 790 MiB when only approximately 657 MiB of GPU memory was free. The experiment had run for approximately 2.55 hours before termination.
+- **superconduct / FT-Transformer:** The experiment was interrupted by a power outage during hyperparameter tuning. The execution log records progress through trial 47, but no completed result JSON was produced.
+
+These two combinations are treated as incomplete experiments, not as unsuccessful model scores. No test score is assigned to either one.
+
+The final result directory contains 136 completed experiment JSON files, and `results/summary.csv` contains 136 corresponding data rows.
+
+A consistency audit checked all 136 experiment records against the CSV summary:
+
+- No duplicate experiment records.
+- No invalid JSON files.
+- No JSON experiments missing from the CSV.
+- No CSV rows missing a corresponding JSON file.
+- No mismatches in the recorded metadata or numerical result fields.
+
+The audit establishes consistency between the JSON records and the aggregated CSV. It does not independently validate the scientific correctness of the experiments or establish comparative performance conclusions.
+
+The benchmark execution is therefore documented as 136 completed experiments out of 138 planned combinations. The two incomplete FT-Transformer experiments remain explicitly identified as missing results.

@@ -33,3 +33,5 @@ results/*
 
 # OS
 .DS_Store
+# Experiment logs
+logs/
