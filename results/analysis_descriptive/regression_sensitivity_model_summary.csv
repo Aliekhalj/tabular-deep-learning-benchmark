@@ -1,0 +1,6 @@
+model,task,metric,datasets_included,mean_rank,wins,ties,losses
+RandomForest,regression,r2,12,3.0833333333333335,23,0,25
+GBT,regression,r2,12,2.0833333333333335,35,0,13
+XGBoost,regression,r2,12,1.8333333333333333,38,0,10
+MLP,regression,r2,12,3.3333333333333335,20,0,28
+TabNet,regression,r2,12,4.666666666666667,4,0,44

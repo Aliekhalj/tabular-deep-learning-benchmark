@@ -1,0 +1,4 @@
+cohort,scope,metric,datasets,models,friedman_statistic,degrees_of_freedom,friedman_p_raw,friedman_p_holm_primary,permutation_p_raw,permutation_p_holm_primary,permutation_method,permutations,random_seed
+classification,primary,accuracy,11,6,25.954907161803717,5,9.105093888734427e-05,9.105093888734427e-05,1.999980000199998e-05,1.999980000199998e-05,monte_carlo_within_dataset_permutation,100000,20261212
+regression_primary,primary,r2,10,6,33.485714285714266,5,3.013538868845734e-06,6.027077737691468e-06,9.99990000099999e-06,1.999980000199998e-05,monte_carlo_within_dataset_permutation,100000,20261213
+regression_sensitivity,supplementary,r2,12,5,24.46666666666667,4,6.438728164717979e-05,,9.99990000099999e-06,,monte_carlo_within_dataset_permutation,100000,20261214

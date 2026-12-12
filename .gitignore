@@ -26,6 +26,12 @@ data/*
 results/*
 !results/.gitkeep
 
+# Version-controlled analysis outputs
+!results/analysis_descriptive/
+!results/analysis_descriptive/**
+!results/analysis_statistical/
+!results/analysis_statistical/**
+
 # Model checkpoints
 *.pt
 *.pth

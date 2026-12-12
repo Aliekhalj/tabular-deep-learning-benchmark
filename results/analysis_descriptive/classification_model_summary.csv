@@ -1,0 +1,7 @@
+model,task,metric,datasets_included,mean_rank,wins,ties,losses
+RandomForest,classification,accuracy,11,2.6363636363636362,36,2,17
+GBT,classification,accuracy,11,1.6818181818181819,46,3,6
+XGBoost,classification,accuracy,11,3.0454545454545454,32,1,22
+MLP,classification,accuracy,11,4.5,15,3,37
+FT-Transformer,classification,accuracy,11,4.045454545454546,20,3,32
+TabNet,classification,accuracy,11,5.090909090909091,9,2,44
