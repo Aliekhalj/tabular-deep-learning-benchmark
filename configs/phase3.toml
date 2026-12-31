@@ -1,0 +1,26 @@
+[phase3]
+final_output = "results/phase3"
+pilot_output = "results/phase3_pilot"
+timeout_seconds = 43200
+minimum_free_gpu_bytes = 2684354560
+stop_scheduling_below_gpu_bytes = 1073741824
+max_parallel_fits = 1
+pilot_dataset = "fifa"
+
+[noise]
+levels = [0, 5, 10, 20, 50]
+seeds = [42, 7, 13, 21, 99]
+features_generated_per_repetition = 50
+train_test_rng = "one sequential numpy RandomState stream; train draw then test draw"
+model_seed_coupled_to_noise_seed = true
+nested_prefixes = true
+
+[rotation]
+rotation_seeds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+model_seeds = [42, 7, 13]
+quantile_transformer_n_quantiles = 1000
+quantile_transformer_output_distribution = "normal"
+quantile_transformer_ignore_implicit_zeros = false
+quantile_transformer_subsample = 10000
+quantile_transformer_random_state = 42
+quantile_transformer_copy = true

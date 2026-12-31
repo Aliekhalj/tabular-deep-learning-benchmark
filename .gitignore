@@ -31,6 +31,14 @@ results/*
 !results/analysis_descriptive/**
 !results/analysis_statistical/
 !results/analysis_statistical/**
+!results/analysis_effect_sizes/
+!results/analysis_effect_sizes/**
+!results/analysis_visualizations/
+!results/analysis_visualizations/**
+!results/analysis_phase3/
+!results/analysis_phase3/**
+!results/plots/
+!results/plots/**
 
 # Model checkpoints
 *.pt

@@ -5,6 +5,7 @@ import argparse
 import csv
 import json
 import logging
+import math
 import os
 import tempfile
 import tomllib
@@ -87,6 +88,55 @@ def experiment_path(
     model_name: str,
 ) -> Path:
     return results_dir / "experiments" / dataset_name / f"{model_name}.json"
+
+
+def validate_completed_experiment(
+    path: Path,
+    *,
+    dataset_name: str,
+    model_name: str,
+    task: str,
+) -> dict[str, Any]:
+    """Validate a result before the resume path treats it as complete.
+
+    Invalid existing files are reported and left untouched. The runner never
+    silently overwrites them; an intentional `--overwrite` remains explicit.
+    """
+    try:
+        with path.open(encoding="utf-8") as file:
+            record = json.load(file)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Existing result is unreadable: {path}: {exc}") from exc
+    if not isinstance(record, dict):
+        raise ValueError(f"Existing result must be a JSON object: {path}")
+    if record.get("status") != "completed":
+        raise ValueError(f"Existing result is not completed: {path}")
+    if (record.get("dataset"), record.get("model"), record.get("task")) != (
+        dataset_name, model_name, task
+    ):
+        raise ValueError(f"Existing result identity does not match requested slot: {path}")
+    score = record.get("test_score")
+    if (
+        not isinstance(score, (int, float))
+        or isinstance(score, bool)
+        or not math.isfinite(float(score))
+    ):
+        raise ValueError(f"Existing completed result has no finite test_score: {path}")
+    validation_score = record.get("best_validation_score")
+    if (
+        not isinstance(validation_score, (int, float))
+        or isinstance(validation_score, bool)
+        or not math.isfinite(float(validation_score))
+    ):
+        raise ValueError(f"Existing completed result has no finite best_validation_score: {path}")
+    trial_number = record.get("best_trial_number")
+    if (
+        not isinstance(record.get("selection_metric"), str)
+        or not isinstance(trial_number, int)
+        or isinstance(trial_number, bool)
+    ):
+        raise ValueError(f"Existing completed result is missing summary fields: {path}")
+    return record
 
 
 def update_summary(results_dir: Path) -> None:
@@ -227,6 +277,12 @@ def run_benchmark(
             )
 
             if output_path.exists() and not overwrite:
+                validate_completed_experiment(
+                    output_path,
+                    dataset_name=dataset_name,
+                    model_name=model_name,
+                    task=dataset_config["task"],
+                )
                 logging.info(
                     "[%d/%d] Skipping completed experiment: %s / %s",
                     completed,

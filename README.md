@@ -1,325 +1,153 @@
-# Tabular Deep Learning Benchmark
+# Modern Tabular Deep Learning Benchmark
 
-A reproducible benchmark comparing deep-learning models with tree-based methods on tabular classification and regression datasets.
+This project studies whether modern neural architectures can match tree ensembles on tabular data, and how model performance changes under irrelevant features and orthogonal feature rotations. It is the Phase 2/3 continuation of the [Phase 1 reproduction](https://github.com/Aliekhalj/tabular-benchmark-reproduce). Phase 1 source is not vendored here; its retained decisions and known differences are summarized in `docs/decisions.md` and `docs/phase3_implementation.md`.
 
-## Research Objective
+## Research questions and phases
 
-This project investigates whether modern deep-learning architectures for tabular data can compete with or outperform traditional tree-based models.
+1. **Phase 1:** partial reproduction of Grinsztajn et al. (2022), including noise-feature and feature-rotation experiments. See the linked repository for the actual source.
+2. **Phase 2:** compare Random Forest, Gradient Boosting Trees (GBT), XGBoost, MLP, FT-Transformer, and TabNet on 23 OpenML datasets. The primary question is whether modern tabular deep learning still underperforms tree-based methods and under what conditions.
+3. **Phase 3:** test five models (all above except FT-Transformer) under nested irrelevant-feature injection, random orthogonal rotations, and a separate ordinary-versus-Gaussianized preprocessing comparison. Results are reported per dataset.
 
-The benchmark compares six models across 23 OpenML datasets:
+## Current completion state
 
-- Random Forest
-- Gradient Boosting Trees (GBT)
-- XGBoost
-- Multi-Layer Perceptron (MLP)
-- FT-Transformer
-- TabNet
+- Phase 2 has **136 completed experiment records out of 138 planned**. ISOLET × FT-Transformer ended in a CUDA out-of-memory failure; superconduct × FT-Transformer was interrupted during tuning. Neither has a usable frozen configuration. They are not silently imputed or included in complete six-model comparisons.
+- Phase 2 analysis and plots are available in the tracked `results/analysis_descriptive/` and `results/analysis_statistical/` outputs. Additional A4/A5 outputs may be present locally; see [Artifact availability](#artifact-availability).
+- Phase 3 has **7,015 completed five-model fits** (noise and rotation across 23 datasets), plus 19 completed FT-Transformer noise fits from bank_marketing that are excluded from the five-model analysis. Of 8,296 planned fits, **1,262 remain unfinished**, all FT-Transformer: 506 noise fits and 756 rotation/preprocessing fits. The separate 30-fit FIFA pilot is not part of this count. The two unavailable FT-Transformer Phase 2 config cells (ISOLET and superconduct) are excluded from the plan.
+- Raw Phase 2/Phase 3 experiment JSONs are excluded from Git. A checksummed archive has been prepared separately on the handoff workstation, but has **not** been uploaded: see [`docs/experiment_archive.md`](docs/experiment_archive.md). A fresh clone needs that archive transferred and extracted before it can validate frozen configurations or resume the existing fit set. The OpenML cache is excluded and may be downloaded again.
 
-The benchmark includes both classification and regression tasks. Results should be analyzed separately by task type because their evaluation metrics are different.
+## Models and datasets
 
-## Models
+Phase 2 evaluated six models: scikit-learn Random Forest and GradientBoosting, XGBoost, a project PyTorch MLP, `rtdl_revisiting_models` FT-Transformer, and `pytorch-tabnet` TabNet. Phase 3 results analyzed here cover Random Forest, GBT, XGBoost, MLP, and TabNet only.
 
-| Model | Family | Implementation |
-|---|---|---|
-| Random Forest | Tree-based | scikit-learn |
-| GBT | Tree-based | scikit-learn |
-| XGBoost | Tree-based | XGBoost |
-| MLP | Deep learning | PyTorch |
-| FT-Transformer | Deep learning | `rtdl_revisiting_models` |
-| TabNet | Deep learning | `pytorch-tabnet` |
+The dataset registry is `configs/datasets.toml` and lists 23 OpenML datasets (11 classification and 12 regression). The loader validates expected dataset metadata, removes rows with missing values as configured, and caches OpenML downloads in `data/openml_cache/`. The configured sample limit is 10,000 rows. All selected datasets are numerical in the configured benchmark; categorical preprocessing exists but was not meaningfully evaluated on this cohort.
 
-The MLP is implemented in PyTorch rather than using scikit-learn's MLP estimator.
+## Phase 2 methodology
 
-## Datasets
+The authoritative settings are `configs/benchmark.toml`, `configs/datasets.toml`, model TOML files, and `docs/decisions.md`.
 
-The benchmark uses 23 datasets retrieved from OpenML.
+- A deterministic 70% development / 30% held-out test split is used; classification is stratified. The development portion is split into train and validation using seed 501 for tuning. Master seed is 42 and search seed is 502.
+- Each dataset/model slot receives 50 hyperparameter trials. Validation performance selects the configuration; test scores are held out for final evaluation only. Accuracy is used for classification and R² for regression, with higher better.
+- The selected model is refit on development data and evaluated on test data. Neural preprocessing is fit on training data only during tuning and the final refit pipeline follows the implementation. Tree and neural models use separate feature preprocessing.
+- Experiment loops run sequentially; `n_jobs` controls estimator-level parallelism. The final Phase 2 records include HPO and refit durations, so those durations are not comparable to Phase 3 frozen-config fit durations.
 
-| Dataset | OpenML ID | Task | Expected rows | Features |
-|---|---:|---|---:|---:|
-| bank_marketing | 44126 | Classification | 10,578 | 7 |
-| california | 44025 | Regression | 20,640 | 8 |
-| magic_telescope | 44125 | Classification | 13,376 | 10 |
-| electricity | 44120 | Classification | 38,474 | 7 |
-| house_16H | 44123 | Classification | 13,488 | 16 |
-| credit | 44089 | Classification | 16,714 | 10 |
-| phoneme | 44127 | Classification | 3,172 | 5 |
-| wine | 44091 | Classification | 2,554 | 11 |
-| cpu_act | 44132 | Regression | 8,192 | 21 |
-| elevators | 44134 | Regression | 16,599 | 16 |
-| wine_quality | 44136 | Regression | 6,497 | 11 |
-| diamonds | 44140 | Regression | 53,940 | 6 |
-| isolet | 44135 | Regression | 7,797 | 613 |
-| pol | 44122 | Classification | 10,082 | 26 |
-| kdd_ipums_la_97-small | 44124 | Classification | 5,188 | 20 |
-| eye_movements | 44130 | Classification | 7,608 | 20 |
-| jannis | 44131 | Classification | 57,580 | 54 |
-| Ailerons | 44137 | Regression | 13,750 | 33 |
-| house_sales | 44144 | Regression | 21,613 | 15 |
-| MiamiHousing2016 | 44147 | Regression | 13,932 | 13 |
-| superconduct | 44148 | Regression | 21,263 | 79 |
-| fifa | 44026 | Regression | 18,063 | 5 |
-| Brazilian_houses | 44141 | Regression | 10,692 | 8 |
+The observed Phase 2 `total_duration_seconds` values include HPO plus refit. They are hardware-specific and are not frozen-fit runtime estimates:
 
-The configured dataset metadata includes expected row and feature counts, which are checked during loading. The benchmark uses at most 10,000 observations per dataset. Rows containing missing feature or target values are dropped.
+| Model | Records | Mean hours | Median hours |
+|---|---:|---:|---:|
+| Random Forest | 23 | 0.11 | 0.03 |
+| GBT | 23 | 0.17 | 0.06 |
+| XGBoost | 23 | 0.06 | 0.05 |
+| MLP | 23 | 0.28 | 0.29 |
+| FT-Transformer | 21 | 2.38 | 1.59 |
+| TabNet | 23 | 1.28 | 1.24 |
 
-According to the configured OpenML metadata, the selected datasets have numerical input features. Categorical preprocessing is implemented for neural models, but is not exercised by these 23 datasets.
+## Phase 3 methodology and recovery
 
-## Experimental Methodology
+The approved plan retains 136 dataset/model combinations; ISOLET/FT-Transformer and superconduct/FT-Transformer are metadata-only unavailable cells because their Phase 2 configurations are missing. The dynamic plan counts 3,400 noise fits and 4,896 rotation/preprocessing fits (8,296 total including all available models). Phase 3 analysis excludes FT-Transformer entirely.
 
-### Data splitting
+- Noise levels are 0, 5, 10, 20, and 50 added features, with five seeds. Each seed produces one zero-noise baseline reused by all four nested-prefix conditions. A sequential NumPy `RandomState` draws training noise and then test noise; validation noise uses a separate deterministic stream. Model and noise seeds share the same numeric seed but use separate RNG mechanisms.
+- Rotation uses ten deterministic orthogonal matrices and three model seeds. It has ordinary Phase 2 preprocessing baselines, Gaussianized unrotated baselines, and rotated conditions. The Phase 1 Gaussian quantile transformer parameters and the installed library version are recorded in result fingerprints.
+- Every fit is saved in an independent result file under `results/phase3/`; pilot output is separate at `results/phase3_pilot/`. Valid results are skipped on restart; failed or interrupted fits can be retried and append attempt records. A valid completion is not overwritten.
+- Current Phase 3 outputs were produced on the original environment, but the legacy result records say `auto` for effective device. Thus the exact physical device used for each historical fit cannot be reconstructed from those records.
 
-Each dataset is divided into:
+## Install and test
 
-- **70% development data**
-- **30% held-out test data**
-
-The development partition is further split into training and validation subsets:
-
-- Approximately **61% of the full dataset** for training
-- Approximately **9% of the full dataset** for validation
-
-Classification splits are stratified.
-
-The test partition is not used for hyperparameter tuning, early stopping, or model selection.
-
-### Hyperparameter tuning
-
-The default configuration uses 50 tuning trials per dataset/model combination.
-
-Hyperparameters are selected using the validation partition. The selection metric is:
-
-- **Classification:** Accuracy
-- **Regression:** R²
-
-Both metrics are maximized.
-
-Neural models use their training loss for optimization and early stopping. Validation Accuracy or R² is used for model selection.
-
-### Final refit and evaluation
-
-After hyperparameter selection:
-
-1. The selected configuration is refitted using the complete 70% development partition.
-2. The selected training duration is used for the final refit.
-3. The held-out test partition is evaluated once.
-
-The test score is not used to select configurations.
-
-### Random seeds
-
-| Purpose | Seed |
-|---|---:|
-| Master seed | 42 |
-| Validation split | 501 |
-| Hyperparameter search | 502 |
-
-### Neural preprocessing
-
-Numerical preprocessing for MLP, FT-Transformer, and TabNet includes:
-
-- Median imputation fitted on training data only, including replacement of infinite values.
-- Gaussian Quantile Transformation with a normal output distribution.
-- At most 1,000 quantiles, fitted using training data only.
-- The fitted transformation is applied to validation and test data without refitting.
-
-Categorical features, when present, are integer-encoded using training data only. Index `0` is reserved for missing or unseen categories; observed categories start at `1`.
-
-Tree-based models use their own preprocessing pipeline and retain the original feature representation.
-
-Regression targets are not scaled.
-
-Further methodological details and implementation decisions are documented in [`docs/decisions.md`](docs/decisions.md).
-
-## Model Configurations
-
-The following are the configured baseline values. Hyperparameter tuning may select different values.
-
-### FT-Transformer
-
-- 3 Transformer blocks
-- Embedding dimension: 192
-- 8 attention heads
-- Attention dropout: 0.2
-- Feed-forward hidden-dimension multiplier: approximately 1.333
-- ReGLU activation
-- Feed-forward dropout: 0.1
-- Residual dropout: 0.0
-- Optimizer: AdamW
-- Learning rate: 0.0001
-- Weight decay: 0.00001
-- Batch size: 256
-- Early-stopping patience: 40
-
-### TabNet
-
-- `n_d = 8`
-- `n_a = 8`
-- `n_steps = 3`
-- `gamma = 1.3`
-- `n_independent = 2`
-- `n_shared = 2`
-- `lambda_sparse = 0.001`
-- `mask_type = sparsemax`
-- Optimizer: Adam
-- Learning rate: 0.02
-- Batch size: 256
-- Virtual batch size: 64
-- Early-stopping patience: 20
-
-### XGBoost
-
-The configured XGBoost settings use histogram-based tree construction (`tree_method = "hist"`) and request CUDA execution (`device = "cuda"`).
-
-## Project Structure
-
-```text
-.
-├── configs/
-│   ├── benchmark.toml
-│   ├── datasets.toml
-│   └── models/
-│       ├── ft_transformer.toml
-│       ├── tabnet.toml
-│       └── xgboost.toml
-├── data/
-│   └── openml_cache/
-├── docs/
-│   └── decisions.md
-├── logs/
-├── results/
-│   ├── experiments/
-│   ├── failures/
-│   └── summary.csv
-├── src/
-│   └── tabular_benchmark/
-│       ├── data/
-│       ├── experiments/
-│       └── models/
-├── tests/
-├── pyproject.toml
-└── README.md
-```
-
-- `configs/`: Dataset, benchmark, and model configurations.
-- `src/tabular_benchmark/data/`: Dataset loading and preprocessing.
-- `src/tabular_benchmark/models/`: Model implementations and training logic.
-- `src/tabular_benchmark/experiments/`: Experiment runner and benchmark orchestration.
-- `tests/`: Automated tests.
-- `results/experiments/`: Individual experiment result JSON files.
-- `results/failures/`: Failure records for experiments that raise exceptions.
-- `results/summary.csv`: Aggregated experiment results.
-- `logs/`: Local benchmark execution logs.
-
-## Environment Setup
-
-The project uses Python 3.12 and `uv` for environment and dependency management.
-
-Install dependencies:
+Use Python 3.12 and `uv`. The lockfile pins the complete dependency resolution, including a CUDA 13.2 PyTorch wheel source. A compatible NVIDIA driver/GPU is needed for CUDA execution; CPU execution is supported but can be substantially slower.
 
 ```bash
-uv sync
+git clone https://github.com/Aliekhalj/tabular-deep-learning-benchmark.git
+cd tabular-deep-learning-benchmark
+uv sync --locked
+uv run pytest -q
 ```
 
-Run the test suite:
+`uv sync --locked` recreates the environment from `uv.lock`; do not run an unconstrained `uv sync` for a reproduction. If OpenML data is not cached, the first dataset load requires network access.
 
-```bash
-uv run pytest
-```
+## Running experiments
 
-## Running the Benchmark
+### Phase 2
 
-Run all configured datasets and all six models:
+Run the full configured benchmark (this performs tuning and can take days):
 
 ```bash
 uv run python -m tabular_benchmark.experiments.benchmark
 ```
 
-Run selected datasets and models:
+The runner stores individual JSON records under `results/experiments/`, failures under `results/failures/`, and rebuilds `results/summary.csv`. Re-running without `--overwrite` skips valid completed results and rejects malformed or mismatched existing records instead of silently treating them as complete. `--overwrite` is destructive to those result slots and should not be used for a resume. To resume, rerun the same command with the same configuration and device choices. The default output path is `results/`.
+
+### Phase 3
+
+Before running, the matching Phase 2 JSON archive must be restored under `results/experiments/`:
 
 ```bash
-uv run python -m tabular_benchmark.experiments.benchmark \
-    --datasets wine california \
-    --models MLP FT-Transformer
+uv run phase3-plan enumerate
+uv run phase3-plan validate --report results/phase3_configuration_validation.json
 ```
 
-Select the execution device:
+The validation command constructs configurations and checks recovered winning neural epochs without fitting. It should report 136 eligible configurations and two unavailable FT-Transformer cells. A pilot is a real 30-fit run and must be launched only when separately authorized:
 
 ```bash
-uv run python -m tabular_benchmark.experiments.benchmark --device cuda
+uv run phase3-plan pilot --device cpu
 ```
 
-Supported device values are `auto`, `cpu`, and `cuda`.
-
-Override the number of tuning trials and maximum training epochs:
+The full run command uses the five-model analyzed cohort and resumes valid existing records:
 
 ```bash
-uv run python -m tabular_benchmark.experiments.benchmark \
-    --n-trials 10 \
-    --max-epochs 50
+uv run phase3-plan run-full --device auto --models RandomForest GBT XGBoost MLP TabNet
 ```
 
-Available command-line options:
+This command can execute thousands of fits and is shown for reproduction, not as a recommendation to run on a 4 GB GPU. It writes only to `results/phase3/`; pilot records remain in `results/phase3_pilot/`. Do not omit `--models` unless intentionally scheduling the remaining eligible FT-Transformer fits. FT-Transformer previously OOMed on a 4 GB GTX 1650; a larger GPU may help but does not guarantee compatibility or eliminate other failures. The configured 12-hour timeout is not currently enforced. A GPU free-memory preflight is enforced before new GPU fits, but it is an operational guard rather than an OOM guarantee.
 
-| Option | Description |
-|---|---|
-| `--datasets` | Dataset names; defaults to all configured datasets. |
-| `--models` | Model names; defaults to all six models. |
-| `--results-dir` | Results directory; defaults to `./results`. |
-| `--device` | Execution device: `auto`, `cpu`, or `cuda`. |
-| `--n-jobs` | Number of parallel jobs; defaults to `-1`. |
-| `--overwrite` | Rerun experiments even if result files already exist. |
-| `--verbose` | Enable debug-level logging. |
-| `--n-trials` | Override the number of tuning trials per experiment. |
-| `--max-epochs` | Override the maximum training epochs. |
+For the historical five-model result set, keep `--device auto`: the older completion fingerprints recorded the requested and effective device as `auto`. Selecting `cpu` or `cuda` changes the execution fingerprint and those historical records will not be accepted as matching completions.
 
-By default, experiments with existing result JSON files are skipped. Use `--overwrite` to rerun them.
+After transferring and extracting the artifact archive, a researcher with a larger CUDA GPU can resume **only** the unfinished FT-Transformer fits with:
 
-The runner does not checkpoint individual tuning trials. If an experiment is interrupted before its result JSON is written, rerunning that experiment starts its tuning process again.
-
-## Results
-
-Each successful experiment produces a JSON file:
-
-```text
-results/experiments/<dataset>/<model>.json
+```bash
+uv run python -c 'import torch; assert torch.cuda.is_available(); print(torch.cuda.get_device_name(0), torch.cuda.mem_get_info())'
+uv run phase3-plan run-full --device auto --models FT-Transformer
 ```
 
-Failed experiments are recorded separately:
+This dynamically plans 1,281 eligible FT-Transformer fits, skips the 19 bank_marketing noise results already present (their historical fingerprints were checked against the current legacy-`auto` reuse rule), and schedules the remaining 1,262. The plan contains neither ISOLET nor superconduct FT-Transformer because their frozen configurations do not exist. Existing completions remain immutable. The runner requires 2.5 GiB free GPU memory before each new GPU fit; confirm the selected GPU and keep the same locked environment when resuming.
 
-```text
-results/failures/<dataset>/<model>.json
+## Analysis and plots
+
+Analysis code lives under `src/tabular_benchmark/analysis/`. The principal entry functions are `performance.analyze_results`, `statistical.analyze_results`, `effect_sizes.analyze_results`, `visualization.generate_visualizations`, `phase3.load_completed_phase3` / `build_phase3_analysis` / `write_phase3_analysis`, and `project_plots.generate_project_plots`. They read experiment artifacts or existing derived tables and write derived outputs. The derived tables and plots are intended to be tracked; raw experiment JSONs remain separate.
+
+For example, with the matching raw result archive present, these commands regenerate A2–A5 tables and Phase 2 visualization figures:
+
+```bash
+uv run python -c 'from tabular_benchmark.analysis.performance import analyze_results; analyze_results("results")'
+uv run python -c 'from tabular_benchmark.analysis.statistical import analyze_results; analyze_results("results")'
+uv run python -c 'from tabular_benchmark.analysis.effect_sizes import analyze_results; analyze_results("results")'
+uv run python -c 'from tabular_benchmark.analysis.visualization import generate_visualizations; generate_visualizations("results")'
 ```
 
-The aggregated summary is:
+The Phase 3 CSVs are regenerated from completed records with:
 
-```text
-results/summary.csv
+```bash
+uv run python -c 'from pathlib import Path; from tabular_benchmark.analysis.phase3 import load_completed_phase3, build_phase3_analysis, write_phase3_analysis; write_phase3_analysis(build_phase3_analysis(load_completed_phase3(Path("results/phase3"))))'
 ```
 
-The summary contains the dataset, task, model, selection metric, best validation score, test score, best trial number, tuning duration, refit duration, total duration, and status.
+Recreate the combined 16-family report plot set (using current A2–A5/Phase 3 tables; no experiment scores or statistical tests are recomputed) with:
 
-## Phase 2 Execution Status
+```bash
+uv run python -c 'from tabular_benchmark.analysis.project_plots import generate_project_plots; generate_project_plots("results")'
+```
 
-The benchmark execution covered:
+This writes 300 dpi PNG and vector PDF files plus `results/plots/README.md`. The Phase 2 `visualization.generate_visualizations` command also remains available for the separate Phase 2-only `results/analysis_visualizations/` output.
 
-- 23 configured datasets
-- 6 models
-- 138 planned dataset/model combinations
-- 136 completed experiment result files
-- 136 corresponding data rows in `results/summary.csv`
+## Limitations and hardware
 
-Two FT-Transformer experiments did not produce completed result files:
+- The dataset collection is selected, not a sample of all tabular data. Claims must be limited to these datasets.
+- Each Phase 2 dataset/model comparison is based on one train/dev/test split. Phase 3 adds seed/rotation repetitions, but those do not replace independent datasets.
+- A 50-trial tuning budget may favor some model families differently; training/runtime budgets are not equal in wall-clock cost.
+- The 4 GB GTX 1650 caused FT-Transformer OOM on ISOLET and bank_marketing in Phase 3. The Phase 2 ISOLET run also failed; superconduct has no completed FT-Transformer config. Those exact fits cannot be resumed without a frozen Phase 2 config.
+- Categorical handling is implemented but the selected datasets are numerical-only. Runtime records from Phase 2 include HPO and should not be compared directly to frozen Phase 3 fit time.
+- Phase 2 inferential tests use datasets as paired units and are exploratory for this selected cohort. The small dataset counts limit precision; bootstrap intervals are not tests.
+- OpenML availability, library/driver compatibility, GPU memory fragmentation, and numerical differences across hardware may affect reproduction. The lockfile pins Python packages, not the NVIDIA driver or physical hardware.
 
-1. **ISOLET:** The experiment terminated during tuning with a CUDA out-of-memory error. The failure record reports an attempted allocation of approximately 790 MiB when approximately 657 MiB of GPU memory was free.
-2. **superconduct:** The experiment was interrupted by a power outage during tuning. The execution log records progress through trial 47, but no completed result JSON was produced.
+The locally verified environment for the current result set used `uv 0.13.9`, Python 3.12.16, PyTorch 2.15.0+cu132, NVIDIA driver 595.112.07, and an NVIDIA GeForce GTX 1650 with 4 GiB VRAM. This is evidence for that environment only; an RTX 3060 or another GPU/driver combination has not been verified here.
 
-These two combinations are treated as incomplete experiments, not as model scores. No test score is assigned to either one.
+## Artifact availability and handoff
 
-A structural and numerical consistency audit verified that all 136 completed JSON result files correspond to exactly 136 CSV rows, with no duplicate records or field mismatches.
-
-This audit verifies consistency between the result files and the summary CSV. It does not, by itself, establish scientific validity or determine which model performs best.
-
-## References
-
-- Gorishniy, Y., et al. (2021). *Revisiting Deep Learning Models for Tabular Data*. Advances in Neural Information Processing Systems.
-- Arik, S. Ö., and Pfister, T. (2021). *TabNet: Attentive Interpretable Tabular Learning*. Proceedings of the AAAI Conference on Artificial Intelligence.
+Raw Phase 2 and Phase 3 experiment results are not tracked in Git. The separate archive and verification procedure are documented in [`docs/experiment_archive.md`](docs/experiment_archive.md). It includes `results/experiments/`, `results/failures/`, `results/summary.csv`, `results/phase3/`, and `results/phase3_pilot/`, with a file-level checksum manifest. Never replace raw completed records with summaries. The tracked config files, source, lockfile, tests, analysis outputs, and plots explain and preserve the analysis, but the raw archive is still required to reproduce the completed fits or resume missing FT-Transformer work.

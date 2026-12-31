@@ -1,0 +1,6 @@
+cohort,scope,task,metric,model,datasets,observed_mean_rank,mean_rank_ci95_lower,mean_rank_ci95_upper,bootstrap_mean_rank_std_ddof0,bootstrap_replicates,random_seed
+regression_sensitivity,supplementary,regression,r2,RandomForest,12,3.0833333333333335,2.5833333333333335,3.5,0.250740567563815,20000,20261214
+regression_sensitivity,supplementary,regression,r2,GBT,12,2.0833333333333335,1.5833333333333333,2.75,0.3000487418737058,20000,20261214
+regression_sensitivity,supplementary,regression,r2,XGBoost,12,1.8333333333333333,1.3333333333333333,2.3333333333333335,0.26063157395786307,20000,20261214
+regression_sensitivity,supplementary,regression,r2,MLP,12,3.3333333333333335,2.6666666666666665,3.8333333333333335,0.29808818835741796,20000,20261214
+regression_sensitivity,supplementary,regression,r2,TabNet,12,4.666666666666667,4.0,5.0,0.3216272445618686,20000,20261214

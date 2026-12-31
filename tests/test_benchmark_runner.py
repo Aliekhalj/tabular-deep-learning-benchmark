@@ -99,6 +99,7 @@ def test_successful_experiment_persists_timing(
         record = json.load(file)
 
     assert record["status"] == "completed"
+    assert record["status"] == "completed"
     assert record["tuning_duration_seconds"] == 1.25
     assert record["refit_duration_seconds"] == 2.50
     assert record["total_duration_seconds"] >= 0
@@ -151,6 +152,7 @@ def test_failed_experiment_persists_total_duration(
     with failure_path.open(encoding="utf-8") as file:
         record = json.load(file)
 
+    assert record["status"] == "completed"
     assert record["status"] == "failed"
     assert record["dataset"] == "toy"
     assert record["model"] == "RandomForest"
@@ -211,3 +213,53 @@ def test_successful_retry_removes_stale_failure_record(
         record = json.load(file)
 
     assert record["status"] == "completed"
+
+def test_resume_skips_only_valid_completed_result(benchmark_setup, monkeypatch):
+    results_dir, _ = benchmark_setup
+    result_path = results_dir / "experiments" / "toy" / "RandomForest.json"
+    result_path.parent.mkdir(parents=True)
+    result_path.write_text(
+        json.dumps({
+            "status": "completed", "dataset": "toy", "model": "RandomForest",
+            "task": "classification", "test_score": 0.82,
+            "selection_metric": "accuracy", "best_validation_score": 0.85,
+            "best_trial_number": 3,
+        }),
+        encoding="utf-8",
+    )
+    run = Mock(side_effect=AssertionError("valid completion must be skipped"))
+    monkeypatch.setattr(benchmark, "run_single_experiment", run)
+
+    benchmark.run_benchmark(
+        dataset_names=["toy"], model_names=["RandomForest"],
+        results_dir=results_dir, device="cpu",
+    )
+
+    run.assert_not_called()
+    assert json.loads(result_path.read_text(encoding="utf-8"))["test_score"] == 0.82
+
+
+@pytest.mark.parametrize("record", [
+    {"status": "failed", "dataset": "toy", "model": "RandomForest", "task": "classification", "test_score": 0.82},
+    {"status": "completed", "dataset": "other", "model": "RandomForest", "task": "classification", "test_score": 0.82},
+    {"status": "completed", "dataset": "toy", "model": "RandomForest", "task": "classification", "test_score": float("nan")},
+    {"status": "completed", "dataset": "toy", "model": "RandomForest", "task": "classification", "test_score": 0.82, "best_validation_score": 0.85, "best_trial_number": 3},
+])
+def test_resume_rejects_invalid_existing_result_without_overwrite(benchmark_setup, monkeypatch, record):
+    results_dir, _ = benchmark_setup
+    result_path = results_dir / "experiments" / "toy" / "RandomForest.json"
+    result_path.parent.mkdir(parents=True)
+    # JSON NaN is accepted by Python's encoder but must fail finite-score validation.
+    result_path.write_text(json.dumps(record), encoding="utf-8")
+    before = result_path.read_bytes()
+    run = Mock(side_effect=AssertionError("invalid result must not trigger implicit rerun"))
+    monkeypatch.setattr(benchmark, "run_single_experiment", run)
+
+    with pytest.raises(ValueError, match="Existing"):
+        benchmark.run_benchmark(
+            dataset_names=["toy"], model_names=["RandomForest"],
+            results_dir=results_dir, device="cpu",
+        )
+
+    run.assert_not_called()
+    assert result_path.read_bytes() == before
